@@ -1,0 +1,48 @@
+{
+  "project_name": "sample-store-sku-ordering",
+  "use_case": "predictive_ordering",
+  "data_pattern": "P3",
+  "data_source": {
+    "type": "csv",
+    "path": "examples/data/sample_sales.csv",
+    "time_column": "date",
+    "target_column": "qty",
+    "id_columns": ["store_id", "sku_id"],
+    "exog_columns": ["is_holiday"]
+  },
+  "frequency": "D",
+  "horizon": 7,
+  "lead_time": 3,
+  "refit": true,
+  "exogenous": {
+    "calendar": true,
+    "holidays_country": "JP"
+  },
+  "business_kpi": {
+    "shortage_penalty": 5.0,
+    "excess_penalty": 1.0,
+    "service_level": 0.95
+  },
+  "classification_approach": "both",
+  "acceptance": {
+    "primary_metric": "MAPE",
+    "min_improvement_vs_baseline": 0.05,
+    "min_test_coverage": 0.80,
+    "max_iterations": 5
+  },
+  "hearing": {
+    "H1_use_case": "予測系②発注のため",
+    "H2_data_pattern": "P3 (店舗×商品×日付)",
+    "H3_horizon": "7日先・日次",
+    "H4_lead_time": "一律3日",
+    "H5_external": "祝日カレンダーのみ (is_holiday)",
+    "H6_fulfillment": "SL95% / 欠品:過剰 = 5:1",
+    "H7_classification": "ルールベース + ML 比較",
+    "H8_output": "xlsx"
+  },
+  "output": {
+    "report_format": "xlsx",
+    "report_path": "./reports"
+  },
+  "random_seed": 42
+}

@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/norihiro-kajita/demand-insight/schemas/input.schema.json",
+  "title": "demand-insight input.json",
+  "description": "Project configuration for a demand-insight run. Carries a data_source block (compatible with the reused templates) plus use-case / horizon / hearing fields from 要件定義.md.",
+  "type": "object",
+  "required": ["project_name", "use_case", "data_source"],
+  "additionalProperties": true,
+  "properties": {
+    "project_name": { "type": "string", "minLength": 1 },
+
+    "use_case": {
+      "type": "string",
+      "description": "要件定義 §2. Predictive ①②③ or diagnostic A–E. Drives output/eval/branching.",
+      "enum": [
+        "predictive_simple", "predictive_ordering", "predictive_landing",
+        "diagnostic_lifecycle", "diagnostic_store", "diagnostic_driver", "diagnostic_quality"
+      ]
+    },
+
+    "data_pattern": {
+      "type": "string",
+      "description": "要件定義 §3. Confirmed at runtime from column structure.",
+      "enum": ["P1", "P2", "P3"]
+    },
+
+    "data_source": {
+      "type": "object",
+      "required": ["path", "time_column", "target_column"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "type": "string", "enum": ["csv", "parquet", "sql"], "default": "csv" },
+        "path": { "type": "string" },
+        "time_column": { "type": "string" },
+        "target_column": { "type": "string", "description": "Demand quantity (出荷数)." },
+        "id_columns": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "exog_columns": { "type": "array", "items": { "type": "string" }, "default": [] }
+      }
+    },
+
+    "frequency": { "type": "string", "enum": ["H", "D", "W", "M"], "default": "D" },
+    "horizon": { "type": "integer", "minimum": 1, "description": "Max forecast horizon h (periods)." },
+    "lead_time": {
+      "type": ["integer", "object"],
+      "description": "Order-to-delivery lead time. Scalar (uniform) or {default, by_id:{}}; maps to Walk-Forward gap.",
+      "default": 0
+    },
+    "refit": { "type": "boolean", "default": true },
+
+    "exogenous": {
+      "type": "object",
+      "description": "External data availability (要件定義 §6.2 / H5). Only confirmed-within-horizon features are used.",
+      "additionalProperties": false,
+      "properties": {
+        "calendar": { "type": "boolean", "default": true },
+        "holidays_country": { "type": "string", "default": "JP" },
+        "weather_path": { "type": "string" },
+        "promo_path": { "type": "string" },
+        "extra_paths": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "business_kpi": {
+      "type": "object",
+      "description": "要件定義 §9 / H6. Asymmetric cost + service level. Concrete values set from data distribution.",
+      "additionalProperties": false,
+      "properties": {
+        "shortage_penalty": { "type": "number", "exclusiveMinimum": 0, "default": 5.0 },
+        "excess_penalty": { "type": "number", "exclusiveMinimum": 0, "default": 1.0 },
+        "service_level": { "type": "number", "minimum": 0, "maximum": 1 },
+        "unit_cost": { "type": "number", "minimum": 0 },
+        "unit_price": { "type": "number", "minimum": 0 }
+      }
+    },
+
+    "classification_approach": {
+      "type": "string",
+      "description": "要件定義 §5.4 / H7.",
+      "enum": ["rule_based", "ml_clustering", "both"],
+      "default": "both"
+    },
+
+    "acceptance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "primary_metric": { "type": "string", "enum": ["MAPE", "MAE", "RMSE", "MASE", "WMAPE", "asymmetric_cost"], "default": "MAPE" },
+        "min_improvement_vs_baseline": { "type": "number", "default": 0.05 },
+        "min_test_coverage": { "type": "number", "default": 0.80 },
+        "max_iterations": { "type": "integer", "default": 5 }
+      }
+    },
+
+    "hearing": {
+      "type": "object",
+      "description": "要件定義 §2.3 — captured H1–H8 answers (free-form record).",
+      "additionalProperties": true
+    },
+
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "report_format": { "type": "string", "enum": ["xlsx", "markdown"], "default": "xlsx" },
+        "report_path": { "type": "string", "default": "./reports" }
+      }
+    },
+
+    "random_seed": { "type": "integer", "default": 42 }
+  }
+}

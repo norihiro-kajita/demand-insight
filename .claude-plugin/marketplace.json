@@ -1,0 +1,21 @@
+{
+  "name": "demand-insight-marketplace",
+  "owner": {
+    "name": "norihiro-kajita"
+  },
+  "metadata": {
+    "description": "Marketplace for the demand-insight plugin — use-case-driven demand forecasting, analysis, and productionization."
+  },
+  "plugins": [
+    {
+      "name": "demand-insight",
+      "source": "./",
+      "description": "Use-case-driven demand forecasting & data analysis: 8-step iterative loop with leakage prevention, baseline-first adoption, Walk-Forward validation, asymmetric cost, Excel reporting, and production code/test/deploy generation.",
+      "version": "0.1.0",
+      "license": "MIT",
+      "category": "data",
+      "keywords": ["demand-forecast", "time-series", "inventory", "data-analysis"],
+      "strict": false
+    }
+  ]
+}

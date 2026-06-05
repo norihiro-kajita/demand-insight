@@ -1,0 +1,21 @@
+{
+  "name": "demand-insight",
+  "version": "0.1.0",
+  "description": "Use-case-driven demand forecasting & data analysis for Claude Code. Runs an 8-step iterative loop (hearing → EDA → classification → features → modeling → error analysis → report) with data-leakage prevention, baseline-first adoption, Walk-Forward validation, asymmetric business cost, and Excel reporting — then generates a production implementation (code + tests + deploy).",
+  "author": {
+    "name": "norihiro-kajita"
+  },
+  "homepage": "https://github.com/norihiro-kajita/demand-insight",
+  "repository": "https://github.com/norihiro-kajita/demand-insight",
+  "license": "MIT",
+  "keywords": [
+    "demand-forecast",
+    "time-series",
+    "inventory",
+    "data-analysis",
+    "lightgbm",
+    "statsforecast",
+    "walk-forward-validation",
+    "intermittent-demand"
+  ]
+}

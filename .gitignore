@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# demand-insight generated artifacts (user project outputs, not plugin source)
+/project/
+state.json
+*.parquet
+models/
+reports/**/*.png
+reports/**/*.xlsx
+*.xlsx
+!examples/**/*.xlsx
+
+# Notebooks / test / coverage
+.ipynb_checkpoints/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local Claude Code settings (machine-specific)
+.claude/
+
+# Developer-only / internal (not part of the published plugin)
+Memory.md
+要件定義.md
+
+# Scratch / verification dirs
+.verify/
+.e2e/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

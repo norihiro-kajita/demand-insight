@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/leakage_guard.py\"",
+            "timeout": 15
+          }
+        ],
+        "description": "demand-insight: warn on time-series data-leakage patterns (rolling without shift(1), shift(-k), future-target refs) when writing feature/training code",
+        "id": "pre:writeedit:demand-insight-leakage-guard"
+      }
+    ]
+  }
+}

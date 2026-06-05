@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/norihiro-kajita/demand-insight/schemas/state.schema.json",
+  "title": "demand-insight state.json",
+  "description": "Iteration state for the demand-insight loop, owned by the demand-insight skill / orchestrator agent.",
+  "type": "object",
+  "required": ["step", "iteration"],
+  "additionalProperties": true,
+  "properties": {
+    "iteration": { "type": "integer", "minimum": 0, "default": 0 },
+    "step": {
+      "type": "string",
+      "description": "要件定義 8-step pipeline position.",
+      "enum": ["hearing", "eda", "classification", "segment_spec", "features", "modeling", "error_analysis", "advanced", "report", "productionize", "done"],
+      "default": "hearing"
+    },
+    "input_snapshot": { "type": "object", "description": "Copy of input.json at run start." },
+
+    "hearing": {
+      "type": "object",
+      "description": "H1–H8 answers.",
+      "additionalProperties": true
+    },
+    "data_pattern": { "type": "string", "enum": ["P1", "P2", "P3"] },
+
+    "eda_summary": { "type": "object", "default": {} },
+
+    "segments": {
+      "type": "array",
+      "description": "Resolved segments: SBC quadrant × ABC volume × trend, and/or ML cluster id.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "segment_id": { "type": "string" },
+          "members": { "type": "array", "items": { "type": "string" } },
+          "sbc_quadrant": { "type": "string", "enum": ["Smooth", "Erratic", "Intermittent", "Lumpy"] },
+          "abc": { "type": "string", "enum": ["A", "B", "C"] },
+          "trend": { "type": "string", "enum": ["up", "flat", "down"] },
+          "ml_cluster": { "type": ["integer", "null"] },
+          "forecast_unit": { "type": "string", "description": "e.g. daily_point | lead_time_cumulative" },
+          "horizon": { "type": "integer" },
+          "recommended_models": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "default": []
+    },
+
+    "feature_plan": { "type": "object", "default": {} },
+    "best_model": { "type": "object", "description": "Per-segment best model + metrics + interval_coverage.", "default": {} },
+    "baseline_metrics": { "type": "object", "default": {} },
+    "error_profile": { "type": "object", "default": {} },
+
+    "hypotheses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "statement": { "type": "string" },
+          "status": { "type": "string", "enum": ["proposed", "supported", "unsupported"] },
+          "consecutive_unsupported": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "default": []
+    },
+
+    "gate_status": {
+      "type": "object",
+      "properties": {
+        "G1": { "type": ["string", "null"] },
+        "G2": { "type": ["string", "null"] }
+      },
+      "default": { "G1": null, "G2": null }
+    },
+
+    "decision": { "type": "object", "default": {} },
+    "history": { "type": "array", "items": { "type": "object" }, "default": [] }
+  }
+}
