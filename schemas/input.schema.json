@@ -80,6 +80,18 @@
       "default": "both"
     },
 
+    "models": {
+      "type": "object",
+      "description": "Advanced model registry controls (all optional). Neural/foundation models are tried only when installed; otherwise the pipeline falls back lightgbm -> ridge. See skills/demand-insight-modeling/templates/models.py.",
+      "additionalProperties": false,
+      "properties": {
+        "enable_neural": { "type": "boolean", "default": true, "description": "If false, never auto-select neural/foundation models (statistical + LightGBM only)." },
+        "neural_min_obs": { "type": "integer", "minimum": 1, "default": 180, "description": "Minimum per-series history before neural nets are auto-suggested by classification." },
+        "backends": { "type": "array", "items": { "type": "string" }, "description": "Explicit model preference override (e.g. [\"mlp\",\"nbeats\",\"lightgbm\"]). Takes precedence over quadrant recommendations." },
+        "params": { "type": "object", "description": "Per-model hyperparameters (e.g. {\"mlp\":{\"epochs\":300}}). Free-form; consumed by the matching adapter." }
+      }
+    },
+
     "acceptance": {
       "type": "object",
       "additionalProperties": false,

@@ -1,9 +1,14 @@
 """Production training for demand-insight.
 
-Trains the accepted model family. Uses LightGBM when available; otherwise falls
-back to a leakage-safe ridge-style linear model (numpy lstsq) so the pipeline and
-tests run without heavy dependencies. Fixes the random seed and saves the model
-plus the in-sample residual scale (for bootstrap intervals at predict time).
+Trains the accepted model family recorded in state.json (best_model.model_name):
+  - mlp        torch MLP + dropout (optional: torch)
+  - lightgbm   gradient-boosted trees (optional: lightgbm)
+  - ridge      numpy-only ridge — ALWAYS available final fallback
+Series-native accepted models (neuralforecast/foundation) fall back to lightgbm/ridge
+here so the generated project stays self-contained; serve those with their own
+library if needed (see deploy/monitoring.md). Each path is graceful: if the desired
+library is absent it degrades, so training never breaks. Fixes the random seed and
+saves the model plus the in-sample residual scale (for bootstrap intervals).
 """
 from __future__ import annotations
 
@@ -21,20 +26,79 @@ from features import build_features, feature_columns
 SEED = 42
 
 
-def _fit_model(X: np.ndarray, y: np.ndarray):
+def _desired_kind() -> str:
+    """The accepted model name recorded by the modeling stage (best_model.model_name)."""
     try:
-        import lightgbm as lgb
-        model = lgb.LGBMRegressor(n_estimators=300, learning_rate=0.05,
-                                  random_state=SEED, n_jobs=-1)
-        model.fit(X, y)
-        return ("lightgbm", model)
+        st = json.load(open("state.json", encoding="utf-8"))
+        return (st.get("best_model") or {}).get("model_name", "") or ""
     except Exception:
-        # leakage-safe fallback: ridge via normal equations
-        Xb = np.column_stack([np.ones(len(X)), X])
-        lam = 1.0
-        A = Xb.T @ Xb + lam * np.eye(Xb.shape[1])
-        coef = np.linalg.solve(A, Xb.T @ y)
-        return ("ridge", coef)
+        return ""
+
+
+def _fit_mlp(X: np.ndarray, y: np.ndarray):
+    """torch MLP + dropout. Returns ('mlp', artifact-dict) or raises if torch absent."""
+    import torch
+    import torch.nn as nn
+    torch.manual_seed(SEED)
+    hidden, dropout, epochs, lr = 64, 0.1, 200, 1e-3
+    mu = X.mean(axis=0); sd = X.std(axis=0); sd = np.where(sd == 0, 1.0, sd)
+    Xs = (X - mu) / sd
+    net = nn.Sequential(
+        nn.Linear(Xs.shape[1], hidden), nn.ReLU(), nn.Dropout(dropout),
+        nn.Linear(hidden, hidden), nn.ReLU(), nn.Dropout(dropout),
+        nn.Linear(hidden, 1),
+    )
+    opt = torch.optim.Adam(net.parameters(), lr=lr)
+    lossf = nn.MSELoss()
+    xt = torch.tensor(Xs, dtype=torch.float32)
+    yt = torch.tensor(y.reshape(-1, 1), dtype=torch.float32)
+    n = len(xt); bs = min(256, n) or 1
+    gen = torch.Generator().manual_seed(SEED)
+    net.train()
+    for _ in range(epochs):
+        perm = torch.randperm(n, generator=gen)
+        for i in range(0, n, bs):
+            idx = perm[i:i + bs]
+            opt.zero_grad()
+            lossf(net(xt[idx]), yt[idx]).backward()
+            opt.step()
+    artifact = {"state_dict": net.state_dict(),
+                "arch": {"n_in": int(Xs.shape[1]), "hidden": hidden, "dropout": dropout},
+                "mu": mu, "sd": sd}
+    return ("mlp", artifact)
+
+
+def _fit_lightgbm(X: np.ndarray, y: np.ndarray):
+    import lightgbm as lgb
+    model = lgb.LGBMRegressor(n_estimators=300, learning_rate=0.05,
+                              random_state=SEED, n_jobs=-1)
+    model.fit(X, y)
+    return ("lightgbm", model)
+
+
+def _fit_ridge(X: np.ndarray, y: np.ndarray):
+    Xb = np.column_stack([np.ones(len(X)), X])
+    lam = 1.0
+    A = Xb.T @ Xb + lam * np.eye(Xb.shape[1])
+    coef = np.linalg.solve(A, Xb.T @ y)
+    return ("ridge", coef)
+
+
+def _fit_model(X: np.ndarray, y: np.ndarray, desired: str = ""):
+    """Train the desired model with graceful fallback (mlp -> lightgbm -> ridge)."""
+    desired = (desired or _desired_kind()).lower()
+    if desired == "ridge":
+        cascade = [_fit_ridge]
+    elif desired == "mlp":
+        cascade = [_fit_mlp, _fit_lightgbm, _fit_ridge]
+    else:  # lightgbm / series-native / unknown -> tabular surrogate
+        cascade = [_fit_lightgbm, _fit_ridge]
+    for fit in cascade:
+        try:
+            return fit(X, y)
+        except Exception:
+            continue
+    return _fit_ridge(X, y)
 
 
 def train(cfg: dict, out_dir: str = "models") -> dict:
@@ -71,9 +135,26 @@ def train(cfg: dict, out_dir: str = "models") -> dict:
     return artifact
 
 
+def _build_mlp(arch):
+    import torch.nn as nn
+    return nn.Sequential(
+        nn.Linear(arch["n_in"], arch["hidden"]), nn.ReLU(), nn.Dropout(arch["dropout"]),
+        nn.Linear(arch["hidden"], arch["hidden"]), nn.ReLU(), nn.Dropout(arch["dropout"]),
+        nn.Linear(arch["hidden"], 1),
+    )
+
+
 def _predict_raw(kind, model, X):
     if kind == "lightgbm":
         return model.predict(X)
+    if kind == "mlp":
+        import torch
+        net = _build_mlp(model["arch"])
+        net.load_state_dict(model["state_dict"])
+        net.eval()
+        Xs = (np.asarray(X, float) - model["mu"]) / model["sd"]
+        with torch.no_grad():
+            return net(torch.tensor(Xs, dtype=torch.float32)).numpy().ravel()
     Xb = np.column_stack([np.ones(len(X)), X])
     return Xb @ model
 

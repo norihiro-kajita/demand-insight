@@ -36,6 +36,13 @@ k-means/階層/GMM、k はエルボー・シルエットを提示してユーザ
 | Intermittent/Lumpy | L期間累積（点予測しない） | 長め・過剰抑制 |
 ホライズン h は「リードタイム L + レビュー間隔」をカバー。割り当てルール自体も比較で確定。結果は `state.json.segments`。
 
+## 推奨モデル（recommended_models）— 象限から自動
+`recommend()` が象限ごとに候補を出す（modeling のレジストリが利用可能な最優先を採用）。
+- Smooth/Erratic で**履歴が十分**（既定 `models.neural_min_obs`=180 以上）なら末尾に**ニューラル**を自動追加（Smooth: `mlp`,`nbeats` / Erratic: `mlp`,`nhits`）。統計系・LightGBM を先頭に維持（baseline-first）。
+- Intermittent は統計系のみ（ニューラル禁忌）。Lumpy は確率的 `deepar` を任意追加。
+- コールドスタート（n_obs<28）は `foundation(chronos/timegpt/timesfm)` + `bass`。
+- `input.json` の `models.enable_neural=false` で無効化、`models.neural_min_obs` で閾値調整。採用可否は modeling の3段階判定が門番。
+
 ## Hand-off
 セグメント定義を `demand-insight-features` / `demand-insight-modeling` に渡す（系統別にモデルを切替）。
 

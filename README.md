@@ -12,6 +12,7 @@ Independent of any other forecasting skills.
 - **Use-case driven** — predictive (①simple/②ordering/③landing) or diagnostic (A–E) determines output, metrics, and branching.
 - **No data leakage by construction** — rolling features must use `shift(1)`; lags `< horizon` are dropped; a PreToolUse hook flags violations as you write code.
 - **Baseline-first** — Naive/Seasonal-Naive/MA/SES always built; advanced models adopted only when they beat baseline by a meaningful margin.
+- **Pluggable model registry** — statistical, LightGBM, **neural nets** (tabular MLP, NBEATS/NHITS/TFT/DeepAR) and **foundation models** (Chronos/TimeGPT/TimesFM) behind one interface. Auto-selected per ADI×CV² quadrant; all optional with graceful fallback to `lightgbm`→`ridge`.
 - **Walk-Forward Validation only** — no random splits; lead time modeled via `gap`.
 - **Decide by comparison, not fixed thresholds** — ADI/CV² and segment cuts are starting points; distributions are presented for you to choose (transparent, reproducible).
 - **Business-KPI translation** — results in stockouts/month, waste cost/month, ordering hours/day — with asymmetric stockout-vs-overstock cost. Reports as **Excel (.xlsx)**.
@@ -42,7 +43,7 @@ Independent of any other forecasting skills.
 | 1 EDA | `demand-insight-eda` | missing(time-interp)/outlier(3σ→is_event)/STL/ACF·PACF/ADF/change points |
 | 2–3 Classification | `demand-insight-classification` | 4 axes + SBC quadrants + hierarchical segments + rule-based vs ML; per-segment unit/horizon |
 | 4 Features | `demand-insight-features` | calendar/cyclical/lag/rolling(`shift(1)`)/exog, horizon-availability constrained |
-| 5/7 Modeling | `demand-insight-modeling` | baselines → LightGBM/Croston/SBA, Walk-Forward, intervals, SHAP |
+| 5/7 Modeling | `demand-insight-modeling` | baselines → model registry: LightGBM/Croston/SBA + optional neural (mlp/NBEATS/NHITS/DeepAR) + foundation (Chronos/TimeGPT/TimesFM), Walk-Forward, intervals, SHAP |
 | 6 Error analysis | `demand-insight-evaluation` | accuracy/fulfillment/bias, asymmetric cost, Pinball/CRPS, `decision.json` |
 | 8 Report | `demand-insight-evaluation` | Excel (.xlsx), function-first |
 | Productionize | `demand-insight-productionize` | `src/` + pytest + deploy config |
@@ -62,6 +63,11 @@ for `init → run → report → productionize` end to end.
 
 Python 3.10+. Libraries: `statsforecast`, `skforecast`, `lightgbm`, `statsmodels`, `ruptures`, `shap`,
 `openpyxl`, `hierarchicalforecast`. (The generated production code falls back to a ridge model if LightGBM is absent.)
+
+Optional neural / foundation models (all opt-in; the pipeline auto-falls back to `lightgbm`→`ridge` when absent):
+`torch` (tabular `mlp` with MC-dropout intervals), `neuralforecast` (NBEATS/NHITS/TFT/DeepAR),
+`chronos` / `nixtla` (TimeGPT) / `timesfm` (zero-shot foundation models for cold start). Control via the
+`models` block in `input.json` (`enable_neural`, `neural_min_obs`, `backends`) or `advanced_model.py --model NAME`.
 
 ## Acceptance criteria
 
