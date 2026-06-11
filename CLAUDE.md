@@ -16,7 +16,7 @@ Step 1  EDA / preprocess   missing(time-interp) / outlier(3σ→is_event) / STL 
 Step 2  Classification     4 axes (volume/ADI/CV²/trend) + SBC quadrants + hierarchical segments + rule-based vs ML clustering (compare)   ← core
 Step 3  Segment spec       per-segment forecast unit & horizon (lead-time aware)
 Step 4  Features           calendar / cyclical sin·cos / lag / rolling (shift(1)!) / exogenous (horizon-availability constrained)
-Step 5  Modeling           baselines (Naive/SNaive/MA/SES) → per-segment advanced (LightGBM/Croston/SBA…), Walk-Forward + intervals
+Step 5  Modeling           baselines (Naive/SNaive/MA/SES) → advanced via model registry (LightGBM/Croston/SBA… + optional neural: mlp/NBEATS/NHITS/DeepAR + foundation: Chronos/TimeGPT/TimesFM), Walk-Forward + intervals
 Step 6  Error analysis     accuracy / fulfillment / bias (asymmetric cost), feedback loop
 Step 7  Advanced methods   only for hard segments
 Step 8  Report             Excel (.xlsx), function-first
@@ -51,6 +51,7 @@ Step 8  Report             Excel (.xlsx), function-first
   `exog_columns`) plus use-case / horizon / hearing fields. See `schemas/input.schema.json`.
 - Templates are runnable: `python skills/<skill>/templates/<script>.py input.json`.
 - Python 3.10+. Libraries: statsforecast, skforecast, lightgbm, statsmodels, ruptures, shap, openpyxl, hierarchicalforecast.
+  Optional neural/foundation (graceful fallback to lightgbm→ridge if absent): torch (`mlp`), neuralforecast (NBEATS/NHITS/TFT/DeepAR), chronos/nixtla/timesfm (foundation). Selected via `input.json` `models` block / `--model`. See `skills/demand-insight-modeling/templates/models.py`.
 - Fix random seeds; version data/model/code. Output reports as Excel (function-first).
 
 ## Quick start

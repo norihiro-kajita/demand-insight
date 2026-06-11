@@ -21,6 +21,7 @@ import pandas as pd
 
 ADI_THR = 1.32
 CV2_THR = 0.49
+NEURAL_MIN_OBS = 180  # min history before neural nets are auto-suggested (override: input.json models.neural_min_obs)
 
 
 def adi_cv2(demand: pd.Series):
@@ -54,15 +55,36 @@ def trend_sign(series: pd.Series):
     return "up" if norm > 0.1 else ("down" if norm < -0.1 else "flat")
 
 
-def recommend(q, has_exog, n_obs):
+def recommend(q, has_exog, n_obs, enable_neural=True, neural_min_obs=NEURAL_MIN_OBS):
+    """Recommend a model family per quadrant (starting point — decide by comparison).
+
+    Neural nets are appended (not prepended) only for non-intermittent quadrants with
+    enough history, so baselines/LightGBM stay first and the 3-stage adoption rule in
+    modeling remains the gate. Intermittent stays purely statistical (neural禁忌);
+    Lumpy may use a probabilistic DeepAR. Cold start prefers zero-shot foundation
+    models. See rules/demand-forecast.md §4.1 / §4.2.
+    """
     if n_obs < 28:
-        return ["cold_start(global/foundation/Bass)"]
-    return {
+        # cold start: zero-shot foundation models / Bass diffusion
+        rec = ["cold_start"]
+        if enable_neural:
+            rec.append("foundation(chronos/timegpt/timesfm)")
+        rec.append("bass")
+        return rec
+    base = {
         "Smooth": (["lightgbm", "ets", "arima"] if has_exog else ["ets", "arima"]),
         "Erratic": (["lightgbm_exog", "sba"] if has_exog else ["sba", "lightgbm"]),
         "Intermittent": ["croston", "tsb", "sba"],
         "Lumpy": ["sba", "tsb", "probabilistic"],
     }[q]
+    if enable_neural and n_obs >= neural_min_obs:
+        if q == "Smooth":
+            base = base + ["mlp", "nbeats"]
+        elif q == "Erratic":
+            base = base + ["mlp", "nhits"]
+        elif q == "Lumpy":
+            base = base + ["deepar"]  # probabilistic only; no point-forecast NN on intermittent demand
+    return base
 
 
 def forecast_unit(q, lead_time):
@@ -82,7 +104,8 @@ def abc_classes(totals: dict):
     return out
 
 
-def classify(df, date_col, tgt, group_cols, has_exog, lead_time, horizon):
+def classify(df, date_col, tgt, group_cols, has_exog, lead_time, horizon,
+             enable_neural=True, neural_min_obs=NEURAL_MIN_OBS):
     rows = {}
     totals = {}
     if group_cols:
@@ -93,7 +116,7 @@ def classify(df, date_col, tgt, group_cols, has_exog, lead_time, horizon):
             q = quadrant(adi, cv2)
             rows[sid] = {"segment_id": sid, "adi": round(adi, 3), "cv2": round(cv2, 3),
                          "sbc_quadrant": q, "trend": trend_sign(s), "n_obs": int(len(s)),
-                         "recommended_models": recommend(q, has_exog, len(s)),
+                         "recommended_models": recommend(q, has_exog, len(s), enable_neural, neural_min_obs),
                          "forecast_unit": forecast_unit(q, lead_time), "horizon": horizon}
             totals[sid] = float(s.fillna(0).sum())
     else:
@@ -102,7 +125,7 @@ def classify(df, date_col, tgt, group_cols, has_exog, lead_time, horizon):
         q = quadrant(adi, cv2)
         rows["all"] = {"segment_id": "all", "adi": round(adi, 3), "cv2": round(cv2, 3),
                        "sbc_quadrant": q, "trend": trend_sign(s), "n_obs": int(len(s)),
-                       "recommended_models": recommend(q, has_exog, len(s)),
+                       "recommended_models": recommend(q, has_exog, len(s), enable_neural, neural_min_obs),
                        "forecast_unit": forecast_unit(q, lead_time), "horizon": horizon}
         totals["all"] = float(s.fillna(0).sum())
     abc = abc_classes(totals)
@@ -150,6 +173,7 @@ def main():
     a = ap.parse_args()
 
     has_exog, lead_time, horizon = False, 0, 7
+    enable_neural, neural_min_obs = True, NEURAL_MIN_OBS
     if a.input:
         cfg = json.load(open(a.input, encoding="utf-8"))
         ds = cfg["data_source"]
@@ -160,13 +184,17 @@ def main():
         lead_time = lt if isinstance(lt, int) else (lt or {}).get("default", 0)
         horizon = int(cfg.get("horizon", 7))
         approach = cfg.get("classification_approach", "both")
+        mcfg = cfg.get("models") or {}
+        enable_neural = mcfg.get("enable_neural", True)
+        neural_min_obs = int(mcfg.get("neural_min_obs", NEURAL_MIN_OBS))
     else:
         data, date_col, tgt = a.data, a.date_col, a.target_col
         group_cols = [c for c in a.id_cols.split(",") if c]
         approach = "both"
 
     df = pd.read_csv(data, parse_dates=[date_col])
-    rows = classify(df, date_col, tgt, group_cols, has_exog, lead_time, horizon)
+    rows = classify(df, date_col, tgt, group_cols, has_exog, lead_time, horizon,
+                    enable_neural, neural_min_obs)
     result = {"thresholds": {"ADI": ADI_THR, "CV2": CV2_THR,
                              "note": "starting points — confirm by comparing distributions"},
               "segments": rows}

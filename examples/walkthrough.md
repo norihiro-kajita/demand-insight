@@ -33,10 +33,28 @@ python skills/demand-insight-classification/templates/pattern_classify.py exampl
 python skills/demand-insight-features/templates/features.py examples/input.json
 python skills/demand-insight-features/templates/leakage_check.py examples/input.json
 python skills/demand-insight-modeling/templates/baseline.py examples/input.json
-python skills/demand-insight-modeling/templates/advanced_model.py examples/input.json
+python skills/demand-insight-modeling/templates/advanced_model.py examples/input.json   # auto-selects from the registry (lightgbm here)
 python skills/demand-insight-evaluation/templates/error_analysis.py examples/input.json
 python skills/demand-insight-evaluation/templates/excel_report.py examples/input.json --out reports/demand_insight_report.xlsx
 ```
+
+### Optional: neural / foundation models
+
+Neural nets are auto-suggested for Smooth/Erratic segments with enough history and
+used automatically when their library is installed (otherwise the run falls back to
+`lightgbm`→`ridge`, so the commands above always work):
+
+```bash
+pip install torch                 # enables the tabular `mlp` model (MC-dropout intervals)
+# pip install neuralforecast      # NBEATS / NHITS / TFT / DeepAR (series-native)
+# pip install chronos-forecasting # zero-shot foundation model for cold start
+
+python skills/demand-insight-modeling/templates/advanced_model.py examples/input.json --model mlp
+```
+
+Control via the `models` block in `input.json`:
+`{"models": {"enable_neural": true, "neural_min_obs": 180, "backends": ["mlp", "nbeats", "lightgbm"]}}`.
+Adoption is still gated by the 3-stage baseline comparison, so neural is used only when it actually wins.
 
 ## Production scaffold + tests
 

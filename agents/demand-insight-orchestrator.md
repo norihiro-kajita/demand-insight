@@ -27,7 +27,7 @@ tools: Read, Write, Edit, Glob, Bash, Task
      → `demand-insight-modeling` → `demand-insight-evaluation`。
    - evaluation が `decision.json` を出力。`next_action` に従う:
      - `feature_refinement` → Step4（features）へ
-     - `model_family_switch` → **G1: 停止しユーザー承認**後、Step5 で系統切替
+     - `model_family_switch` → **G1: 停止しユーザー承認**後、Step5 で系統切替（統計系/GBDT/ニューラル `mlp`/`nbeats`/`deepar`/基盤モデル `foundation`。`models.backends` か `--model` で指定。未導入ライブラリは自動フォールバック）
      - `segment_revision` → Step2（classification）へ
      - `causal_hypothesis_overhaul`（仮説3連続不支持）→ **G2: 停止しユーザー承認**
      - `accept` → ループ終了

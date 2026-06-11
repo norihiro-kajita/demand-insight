@@ -33,6 +33,9 @@ Memory.md
 .verify/
 .e2e/
 
+# Local test inbox (user-supplied data, never published)
+inbox_test/
+
 # OS / editor
 .DS_Store
 Thumbs.db

@@ -160,20 +160,23 @@ df['month_cos'] = np.cos(df['month'] * (2 * np.pi / 12))
 
 ADI × CV² 分類（§2.4）に従って手法を切り替える。
 
-- **Smooth / Erratic**：LightGBM / XGBoost / CatBoost / AutoARIMA / AutoETS
-- **Intermittent / Lumpy**：Croston / SBA / TSB / ADIDA（間欠需要専用）
-- 系統を逆転（例：Intermittent に LightGBM）すると、ゼロ需要に引きずられて全体平坦化
+- **Smooth / Erratic**：LightGBM / XGBoost / CatBoost / AutoARIMA / AutoETS。履歴が十分なら**ニューラル**も対応（表形式 `mlp`、系列ネイティブ `NBEATS`/`NHITS`/`TFT`）
+- **Intermittent / Lumpy**：Croston / SBA / TSB / ADIDA（間欠需要専用）。Lumpy のみ確率的 `DeepAR` を任意併用（点予測ニューラルは不可）
+- 系統を逆転（例：Intermittent に LightGBM・点予測ニューラル）すると、ゼロ需要に引きずられて全体平坦化
+
+**ニューラル対応のガードレール（必須）**：①最小履歴を満たす系列のみ（既定 180 期、`models.neural_min_obs` で調整）②**確率出力**（区間/分布）を必ず出す（点予測のみ不可）③**Walk-Forward 厳守**（`gap=lead_time`）④**3段階採用判定**に通す（ベースライン未満は採用禁止）⑤すべて**オプション依存**＝未導入時は `lightgbm`→`ridge` に自動フォールバック。`input.json` の `models.enable_neural`/`backends`/`neural_min_obs` で制御。
 
 ### 4.2 コールドスタート問題 — **MEDIUM**
 
 履歴のない新商品の予測には次のいずれか：
 
 - **メタデータ活用グローバルモデル**（DeepAR / LightGBM with item attributes）
-- **時系列基盤モデル**（Chronos / TimeGPT / TimesFM）でゼロショット
+- **時系列基盤モデル**（Chronos / TimeGPT / TimesFM）でゼロショット ← `models.py` の `foundation` アダプタで対応
 - **CDLF（条件付き拡散モデル）**で確率的ライフサイクル予測
 - 古典的：**Bass モデル**
 
-詳細は `demand-forecast-modeling` Skill §2.4.1 / `demand-forecast-eda` Skill 4象限判定の延長。
+`recommend()` は n_obs<28 を cold start とみなし `foundation(chronos/timegpt/timesfm)` + `bass` を提案（`models.enable_neural` 連動）。基盤モデルは未導入時に自動フォールバック。
+詳細は `demand-insight-modeling` の `templates/models.py` / `demand-insight-eda` 4象限判定の延長。
 
 ### 4.3 階層的予測 (Hierarchical Forecasting) — **HIGH**
 
@@ -248,7 +251,8 @@ shap.plots.waterfall(explainer.expected_value, shap_values[0,:], X_train.iloc[0,
 | 時系列分解 | `statsmodels.tsa.seasonal.STL` / `MSTL` |
 | 変化点検知 | `ruptures`（Dynp / Binseg / Pelt） |
 | 欠損可視化 | `missingno`（matrix / heatmap） |
-| 基盤モデル | `nixtla.NixtlaClient`（TimeGPT）／ `chronos`（Amazon）／ `timesfm`（Google） |
+| ニューラル（表形式 / 系列ネイティブ） | `torch`（`mlp`）／ `neuralforecast`（NBEATS, NHITS, TFT, DeepAR） ※すべてオプション |
+| 基盤モデル | `chronos`（Amazon）／ `nixtla.NixtlaClient`（TimeGPT）／ `timesfm`（Google） ※すべてオプション |
 
 ---
 

@@ -45,9 +45,10 @@
 ### 動作
 1. ループを停止
 2. 現状・推奨切替先・代替案（期待利得/コスト）を提示
+   - 切替先候補は統計系（Croston/SBA/TSB…）／GBDT（LightGBM）／**ニューラル**（`mlp`/`nbeats`/`nhits`/`deepar`）／**基盤モデル**（`foundation`）。`models.py` の PRIORITY と各ライブラリ導入状況を踏まえて提示。
 3. `state.json.gate_status.G1 = "pending"` を設定
 4. ユーザー承認待ち（自動進行しない）
-5. 承認 → 新 family で `demand-insight-modeling` を再起動／却下 → 現 family 継続 or baseline 採用
+5. 承認 → 新 family で `demand-insight-modeling` を再起動（`input.json` の `models.backends` か `--model` で系統指定）／却下 → 現 family 継続 or baseline 採用
 
 ## G2: 因果仮説の根本変更ゲート
 
